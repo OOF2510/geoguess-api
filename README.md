@@ -15,7 +15,7 @@ The backend that powers my [GeoGuess App](https://github.com/oof2510/GeoguessApp
 - [Contributing](#contributing)
 - [License](#license)
 
-## ❓ Why This Exists
+## ❓ Why This Exists 
 
 Guessing places should feel fast, global, and fair. The API makes that happen by:
 1. Pulling Mapillary imagery from a big list of cities + land-heavy regions.
