@@ -67,7 +67,7 @@ The React Native client plugs straight into these endpoints:
 - `POST /game/submit` → saves scores once a session is finished.
 - `GET /leaderboard/top` → grabs the public leaderboard.
 
-Firebase App Check tokens are required for the POST endpoints—the mobile app takes care of attaching them in the `X-Firebase-AppCheck` header.
+Protected POST endpoints require the `X-API-Key` header.
 
 ## 🔐 Environment Setup
 
@@ -80,13 +80,12 @@ Firebase App Check tokens are required for the POST endpoints—the mobile app t
    ```env
    MAP_API_KEY=your_mapillary_token
    MONGO_URI=mongodb+srv://...
-   FIREBASE_APP_ID=your_firebase_app_id
-   FIREBASE_SERVICE_ACCOUNT_KEY_BASE64=base64_encoded_service_account_json
+   APP_API_KEY=geofinder-mobile-client-v1
    PORT=8080 # optional
    ```
 
-   - Use `FIREBASE_SERVICE_ACCOUNT_KEY` if you prefer raw JSON instead of Base64.
    - Need Corepack? `corepack enable` and you’re good.
+   - Set `APP_API_KEY` to the same value as `PUBLIC_APP_API_KEY` in the mobile client. This key is bundled in the app and is not a secret; it only deters casual requests. No rate limits are applied.
 
 ## 🏃 Run It Locally
 
@@ -113,7 +112,7 @@ node index.js
   }
   ```
 
-### `POST /game/start` _(Firebase App Check)_
+### `POST /game/start` _(API key required)_
 ```json
 {
   "gameSessionId": "6651fb7e5a842e0e4d816f17",
@@ -122,7 +121,7 @@ node index.js
 }
 ```
 
-### `POST /game/submit` _(Firebase App Check)_
+### `POST /game/submit` _(API key required)_
 ```json
 {
   "gameSessionId": "6651fb7e5a842e0e4d816f17",
@@ -143,7 +142,7 @@ node index.js
 - **MongoDB** — sessions + leaderboard
 - **Mapillary Graph API** — imagery source
 - **OpenStreetMap Nominatim** & **BigDataCloud** — reverse geocoding
-- **Firebase Admin + App Check** — security layer
+- **API key header** — basic access gate for protected endpoints
 - **Axios** — HTTP client with retry + keep-alive
 
 ## 🤝 Contributing

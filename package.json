@@ -20,7 +20,6 @@
     "express": "^4.18.2",
     "express-rate-limit": "^8.1.0",
     "express-session": "^1.18.2",
-    "firebase-admin": "^13.5.0",
     "hono": "^4.11.3",
     "https": "^1.0.0",
     "mongodb": "^6.20.0"

@@ -3,7 +3,6 @@ import { MongoClient, ObjectId } from "mongodb";
 import crypto from "crypto";
 import Bun from "bun";
 
-import admin from "firebase-admin";
 import { cors } from "hono/cors";
 
 import {
@@ -35,102 +34,18 @@ let gameSessions;
 let scores;
 let isInitialized = false;
 
-let firebaseAppCheckInitialized = false;
-let firebaseAppCheckInstance;
+const APP_API_KEY = process.env.APP_API_KEY || "";
 
-function initializeFirebaseAppCheck() {
-  if (firebaseAppCheckInitialized) {
-    return;
+async function verifyAppApiKey(ctx, next) {
+  if (!APP_API_KEY) {
+    return ctx.json({ error: "app_api_key_not_configured" }, 503);
   }
 
-  try {
-    if (!admin.apps.length) {
-      const serviceAccountBase64 =
-        process.env.FIREBASE_SERVICE_ACCOUNT_KEY_BASE64;
-      const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-
-      if (serviceAccountBase64) {
-        const decodedJson = Buffer.from(
-          serviceAccountBase64,
-          "base64",
-        ).toString("utf8");
-        admin.initializeApp({
-          credential: admin.credential.cert(JSON.parse(decodedJson)),
-        });
-      } else if (serviceAccountJson) {
-        admin.initializeApp({
-          credential: admin.credential.cert(JSON.parse(serviceAccountJson)),
-        });
-      } else {
-        admin.initializeApp();
-      }
-    }
-
-    if (typeof admin.appCheck !== "function") {
-      throw new Error("Firebase Admin SDK does not expose appCheck()");
-    }
-
-    firebaseAppCheckInitialized = true;
-  } catch (error) {
-    firebaseAppCheckInitialized = false;
-    console.error("Firebase App Check initialization failed:", error);
-  }
-}
-
-initializeFirebaseAppCheck();
-
-function getFirebaseAppCheckInstance() {
-  if (!firebaseAppCheckInitialized) {
-    return null;
+  if (ctx.req.header("X-API-Key") !== APP_API_KEY) {
+    return ctx.json({ error: "invalid_api_key" }, 401);
   }
 
-  if (!firebaseAppCheckInstance) {
-    firebaseAppCheckInstance = admin.appCheck();
-  }
-
-  return firebaseAppCheckInstance;
-}
-
-const allowedAppIds = process.env.FIREBASE_APP_IDS
-  ? process.env.FIREBASE_APP_IDS.split(",")
-      .map((id) => id.trim())
-      .filter(Boolean)
-  : [];
-
-async function verifyFirebaseAppCheck(ctx, next) {
-  if ((ctx.req.query('bypassAppCheck') && process.env.FIREBASE_BYPASS_PW) && (ctx.req.query('bypassAppCheck') === process.env.FIREBASE_BYPASS_PW)) {
-    await next();
-    return;
-  }
-  
-  const appCheck = getFirebaseAppCheckInstance();
-
-  if (!appCheck) {
-    return ctx.json({ error: "app_check_not_configured" }, 500);
-  }
-
-  const token = ctx.req.header("X-Firebase-AppCheck");
-
-  if (!token) {
-    return ctx.json({ error: "missing_app_check_token" }, 401);
-  }
-
-  try {
-    const decodedToken = await appCheck.verifyToken(token);
-
-    if (
-      allowedAppIds.length > 0 &&
-      !allowedAppIds.includes(decodedToken.appId)
-    ) {
-      return ctx.json({ error: "app_check_app_id_mismatch" }, 401);
-    }
-
-    ctx.set("appCheckToken", decodedToken);
-    await next();
-  } catch (error) {
-    console.error("App Check token verification failed:", error);
-    return ctx.json({ error: "invalid_app_check_token" }, 401);
-  }
+  await next();
 }
 
 app.use(
@@ -746,7 +661,7 @@ app.get("/warm/images", async (ctx) => {
 });
 
 // Game start: Create game session
-app.post("/game/start", verifyFirebaseAppCheck, async (ctx) => {
+app.post("/game/start", verifyAppApiKey, async (ctx) => {
   try {
     await initializeDatabase();
 
@@ -775,7 +690,7 @@ app.post("/game/start", verifyFirebaseAppCheck, async (ctx) => {
 });
 
 // Submit score
-app.post("/game/submit", verifyFirebaseAppCheck, async (ctx) => {
+app.post("/game/submit", verifyAppApiKey, async (ctx) => {
   try {
     await initializeDatabase();
     const { gameSessionId, score, metadata } = await ctx.req.json();
@@ -837,7 +752,7 @@ app.post("/game/submit", verifyFirebaseAppCheck, async (ctx) => {
 });
 
 // Create a new 1v1 match hash for websocket auth (protected)
-app.all("/1v1/new", verifyFirebaseAppCheck, async (ctx) => {
+app.all("/1v1/new", verifyAppApiKey, async (ctx) => {
   try {
     const matchHash = Bun.hash(crypto.randomBytes(16)).toString();
     await Bun.redis.sadd("1v1_matches", matchHash)
@@ -875,7 +790,7 @@ app.all("/1v1/end", async (ctx) => {
   }
 })
 
-app.post("/ai-duel/start", verifyFirebaseAppCheck, async (ctx) => {
+app.post("/ai-duel/start", verifyAppApiKey, async (ctx) => {
   try {
     pruneExpiredMatches();
     const match = await createAiMatch();
@@ -893,7 +808,7 @@ app.post("/ai-duel/start", verifyFirebaseAppCheck, async (ctx) => {
   }
 });
 
-app.post("/ai-duel/guess", verifyFirebaseAppCheck, async (ctx) => {
+app.post("/ai-duel/guess", verifyAppApiKey, async (ctx) => {
   try {
     const { matchId, roundIndex, guess } = await ctx.req.json();
 
